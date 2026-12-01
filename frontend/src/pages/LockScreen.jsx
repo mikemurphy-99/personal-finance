@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAuth } from '../lib/auth'
 
 export default function LockScreen() {
@@ -7,8 +7,18 @@ export default function LockScreen() {
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [triedBio, setTriedBio] = useState(false)
 
   const isSetup = status && !status.hasPin
+  const hasBio = !isSetup && status?.hasWebAuthn
+
+  // Auto-prompt biometric on load if registered
+  useEffect(() => {
+    if (hasBio && !triedBio) {
+      setTriedBio(true)
+      handleFaceId()
+    }
+  }, [hasBio])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -35,11 +45,16 @@ export default function LockScreen() {
     try {
       await authenticateFaceId()
     } catch (err) {
-      setError(err.message || 'Face ID failed')
+      // User cancelled or failed — stay on PIN screen
+      if (err.name !== 'NotAllowedError') {
+        setError(err.message || 'Biometric failed')
+      }
     } finally {
       setBusy(false)
     }
   }
+
+  const bioLabel = /iPhone|iPad/.test(navigator.userAgent) ? 'Face ID' : 'Touch ID'
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-surface-950 px-4">
@@ -50,7 +65,7 @@ export default function LockScreen() {
           </div>
           <h1 className="text-2xl font-semibold">{isSetup ? 'Set a PIN' : 'Unlock Finance'}</h1>
           <p className="text-surface-400 text-sm mt-1">
-            {isSetup ? 'Create a PIN to secure the app' : 'Enter your PIN'}
+            {isSetup ? 'Create a PIN to secure the app' : hasBio ? `Use ${bioLabel} or enter your PIN` : 'Enter your PIN'}
           </p>
         </div>
 
@@ -63,7 +78,8 @@ export default function LockScreen() {
             placeholder="PIN"
             value={pin}
             onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
-            autoFocus
+            autoFocus={!hasBio}
+            autoComplete="off"
             required
           />
           {isSetup && (
@@ -75,6 +91,7 @@ export default function LockScreen() {
               placeholder="Confirm PIN"
               value={confirm}
               onChange={e => setConfirm(e.target.value.replace(/\D/g, ''))}
+              autoComplete="off"
               required
             />
           )}
@@ -84,9 +101,9 @@ export default function LockScreen() {
           </button>
         </form>
 
-        {!isSetup && status?.hasWebAuthn && (
+        {hasBio && (
           <button onClick={handleFaceId} className="btn-secondary w-full" disabled={busy}>
-            Unlock with Face ID
+            Unlock with {bioLabel}
           </button>
         )}
       </div>

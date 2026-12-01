@@ -65,11 +65,7 @@ export function AuthProvider({ children }) {
     const regRes = await fetch('/api/auth/webauthn/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        challengeId: options.challengeId,
-        credentialId: attResp.id,
-        publicKey: attResp.response.publicKey || '',
-      }),
+      body: JSON.stringify(attResp),
     })
     const regData = await regRes.json()
     if (!regRes.ok) throw new Error(regData.error)
@@ -84,10 +80,7 @@ export function AuthProvider({ children }) {
     const authRes = await fetch('/api/auth/webauthn/authenticate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        challengeId: options.challengeId,
-        credentialId: authResp.id,
-      }),
+      body: JSON.stringify(authResp),
     })
     const data = await authRes.json()
     if (!authRes.ok) throw new Error(data.error)

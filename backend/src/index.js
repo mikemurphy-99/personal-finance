@@ -6,6 +6,12 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
 const { init } = require('./db');
+const {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+} = require('@simplewebauthn/server');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -94,36 +100,67 @@ app.post('/api/auth/change-pin', requireAuth, (req, res) => {
   }
 });
 
-// WebAuthn (simplified: store credential, verify by challenge)
-app.post('/api/auth/webauthn/register-options', requireAuth, (req, res) => {
+// WebAuthn
+const rpName = 'Finance';
+function getRpID(req) {
+  return req.hostname;
+}
+function getOrigin(req) {
+  const proto = req.get('x-forwarded-proto') || req.protocol;
+  return `${proto}://${req.get('host')}`;
+}
+
+app.post('/api/auth/webauthn/register-options', requireAuth, async (req, res) => {
   try {
-    const challenge = crypto.randomBytes(32).toString('base64url');
-    const challengeId = uuidv4();
-    challenges.set(challengeId, { challenge, expiry: Date.now() + 60000 });
-    res.json({
-      challengeId,
-      challenge,
-      rp: { name: 'Finance', id: req.hostname },
-      user: { id: 'user', name: 'Finance User', displayName: 'Finance' },
-      pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
-      timeout: 60000,
-      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+    const options = await generateRegistrationOptions({
+      rpName,
+      rpID: getRpID(req),
+      userID: Buffer.from('finance-user'),
+      userName: 'finance',
+      userDisplayName: 'Finance',
+      attestationType: 'none',
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        userVerification: 'required',
+        residentKey: 'preferred',
+      },
     });
+    challenges.set(options.challenge, { expiry: Date.now() + 120000 });
+    res.json(options);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/auth/webauthn/register', requireAuth, (req, res) => {
+app.post('/api/auth/webauthn/register', requireAuth, async (req, res) => {
   try {
-    const { challengeId, credentialId, publicKey } = req.body;
-    const stored = challenges.get(challengeId);
-    if (!stored || stored.expiry < Date.now()) return res.status(400).json({ error: 'Challenge expired' });
-    challenges.delete(challengeId);
+    const body = req.body;
+    const stored = challenges.get(body.response?.clientDataJSON ? null : body.challenge) 
+      || [...challenges.keys()].find(c => challenges.get(c));
+    // Find matching challenge
+    let expectedChallenge = null;
+    for (const [ch, data] of challenges) {
+      if (data.expiry > Date.now()) { expectedChallenge = ch; break; }
+    }
+    if (!expectedChallenge) return res.status(400).json({ error: 'Challenge expired' });
+    challenges.delete(expectedChallenge);
+
+    const verification = await verifyRegistrationResponse({
+      response: body,
+      expectedChallenge,
+      expectedOrigin: getOrigin(req),
+      expectedRPID: getRpID(req),
+    });
+
+    if (!verification.verified || !verification.registrationInfo) {
+      return res.status(400).json({ error: 'Verification failed' });
+    }
+
+    const { credentialID, credentialPublicKey, counter } = verification.registrationInfo;
     const id = uuidv4();
     dbApi.run(
-      'INSERT INTO webauthn_credentials (id, credential_id, public_key) VALUES (?, ?, ?)',
-      [id, credentialId, publicKey]
+      'INSERT INTO webauthn_credentials (id, credential_id, public_key, counter) VALUES (?, ?, ?, ?)',
+      [id, Buffer.from(credentialID).toString('base64url'), Buffer.from(credentialPublicKey).toString('base64url'), counter]
     );
     res.json({ success: true });
   } catch (err) {
@@ -131,33 +168,56 @@ app.post('/api/auth/webauthn/register', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/auth/webauthn/auth-options', (req, res) => {
+app.post('/api/auth/webauthn/auth-options', async (req, res) => {
   try {
     const creds = dbApi.all('SELECT credential_id FROM webauthn_credentials');
-    if (creds.length === 0) return res.status(400).json({ error: 'No Face ID registered' });
-    const challenge = crypto.randomBytes(32).toString('base64url');
-    const challengeId = uuidv4();
-    challenges.set(challengeId, { challenge, expiry: Date.now() + 60000 });
-    res.json({
-      challengeId,
-      challenge,
-      allowCredentials: creds.map(c => ({ id: c.credential_id, type: 'public-key' })),
-      timeout: 60000,
+    if (creds.length === 0) return res.status(400).json({ error: 'No biometric registered' });
+    const options = await generateAuthenticationOptions({
+      rpID: getRpID(req),
+      allowCredentials: creds.map(c => ({
+        id: c.credential_id,
+        type: 'public-key',
+        transports: ['internal'],
+      })),
       userVerification: 'required',
     });
+    challenges.set(options.challenge, { expiry: Date.now() + 120000 });
+    res.json(options);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/auth/webauthn/authenticate', (req, res) => {
+app.post('/api/auth/webauthn/authenticate', async (req, res) => {
   try {
-    const { challengeId, credentialId } = req.body;
-    const stored = challenges.get(challengeId);
-    if (!stored || stored.expiry < Date.now()) return res.status(400).json({ error: 'Challenge expired' });
-    challenges.delete(challengeId);
-    const cred = dbApi.get('SELECT id FROM webauthn_credentials WHERE credential_id = ?', [credentialId]);
+    const body = req.body;
+    let expectedChallenge = null;
+    for (const [ch, data] of challenges) {
+      if (data.expiry > Date.now()) { expectedChallenge = ch; break; }
+    }
+    if (!expectedChallenge) return res.status(400).json({ error: 'Challenge expired' });
+    challenges.delete(expectedChallenge);
+
+    const cred = dbApi.get('SELECT * FROM webauthn_credentials WHERE credential_id = ?', [body.id]);
     if (!cred) return res.status(401).json({ error: 'Unknown credential' });
+
+    const verification = await verifyAuthenticationResponse({
+      response: body,
+      expectedChallenge,
+      expectedOrigin: getOrigin(req),
+      expectedRPID: getRpID(req),
+      authenticator: {
+        credentialID: Buffer.from(cred.credential_id, 'base64url'),
+        credentialPublicKey: Buffer.from(cred.public_key, 'base64url'),
+        counter: cred.counter,
+      },
+    });
+
+    if (!verification.verified) return res.status(401).json({ error: 'Verification failed' });
+
+    dbApi.run('UPDATE webauthn_credentials SET counter = ? WHERE id = ?', 
+      [verification.authenticationInfo.newCounter, cred.id]);
+
     const token = createSession();
     res.json({ success: true, token });
   } catch (err) {
