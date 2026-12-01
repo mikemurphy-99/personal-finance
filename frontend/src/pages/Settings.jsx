@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plus, Trash2, Download, Upload, Pencil, Fingerprint } from 'lucide-react'
+import { Plus, Trash2, Download, Upload, Pencil } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import pkg from '../../package.json'
@@ -15,8 +15,7 @@ export default function Settings() {
   const [editBalance, setEditBalance] = useState('')
   const [showCatForm, setShowCatForm] = useState(false)
   const [catForm, setCatForm] = useState({ name: '', type: 'expense' })
-  const { status, registerFaceId, removeFaceId, logout } = useAuth()
-  const [faceIdBusy, setFaceIdBusy] = useState(false)
+  const { logout } = useAuth()
 
   const load = async () => {
     try {
@@ -252,37 +251,6 @@ export default function Settings() {
       {/* Security */}
       <section className="card space-y-3">
         <h3 className="font-medium">Security</h3>
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm">Face ID</div>
-            <div className="text-xs text-surface-500">Unlock with Face ID on this device</div>
-          </div>
-          {status?.hasWebAuthn ? (
-            <button
-              onClick={async () => {
-                setFaceIdBusy(true)
-                try { await removeFaceId() } catch (e) { setError(e.message) }
-                setFaceIdBusy(false)
-              }}
-              className="btn-secondary text-sm"
-              disabled={faceIdBusy}
-            >
-              Disable
-            </button>
-          ) : (
-            <button
-              onClick={async () => {
-                setFaceIdBusy(true)
-                try { await registerFaceId() } catch (e) { setError(e.message) }
-                setFaceIdBusy(false)
-              }}
-              className="btn-primary text-sm"
-              disabled={faceIdBusy}
-            >
-              <Fingerprint size={14} /> Enable
-            </button>
-          )}
-        </div>
         <button onClick={logout} className="btn-secondary text-sm">Lock app</button>
       </section>
 
