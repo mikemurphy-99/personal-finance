@@ -60,9 +60,18 @@ export function AuthProvider({ children }) {
       headers: { Authorization: `Bearer ${token}` },
     })
     const options = await optRes.json()
-    if (!optRes.ok) throw new Error(options.error)
-    // Support both old and new simplewebauthn browser API
-    const attResp = await startRegistration({ optionsJSON: options }).catch(() => startRegistration(options))
+    if (!optRes.ok) throw new Error(options.error || 'Failed to get options')
+    console.log('WebAuthn options:', JSON.stringify(options, null, 2))
+    let attResp
+    try {
+      attResp = await startRegistration(options)
+    } catch (e1) {
+      try {
+        attResp = await startRegistration({ optionsJSON: options })
+      } catch (e2) {
+        throw new Error(e1.message || e2.message || 'Biometric prompt failed')
+      }
+    }
     const regRes = await fetch('/api/auth/webauthn/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

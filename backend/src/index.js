@@ -112,22 +112,28 @@ function getOrigin(req) {
 
 app.post('/api/auth/webauthn/register-options', requireAuth, async (req, res) => {
   try {
-    const options = await generateRegistrationOptions({
-      rpName,
-      rpID: getRpID(req),
-      userName: 'finance',
-      userDisplayName: 'Finance',
-      attestationType: 'none',
+    const challenge = crypto.randomBytes(32).toString('base64url');
+    const userId = crypto.randomBytes(32).toString('base64url');
+    const options = {
+      challenge,
+      rp: { name: rpName, id: getRpID(req) },
+      user: { id: userId, name: 'finance', displayName: 'Finance' },
+      pubKeyCredParams: [
+        { alg: -7, type: 'public-key' },
+        { alg: -257, type: 'public-key' },
+      ],
+      timeout: 60000,
+      attestation: 'none',
       authenticatorSelection: {
         authenticatorAttachment: 'platform',
         userVerification: 'required',
         residentKey: 'preferred',
       },
-      supportedAlgorithmIDs: [-7, -257],
-    });
-    challenges.set(options.challenge, { expiry: Date.now() + 120000 });
+    };
+    challenges.set(challenge, { expiry: Date.now() + 120000 });
     res.json(options);
   } catch (err) {
+    console.error('register-options error:', err);
     res.status(500).json({ error: err.message });
   }
 });
