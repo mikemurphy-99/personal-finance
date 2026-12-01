@@ -115,7 +115,6 @@ app.post('/api/auth/webauthn/register-options', requireAuth, async (req, res) =>
     const options = await generateRegistrationOptions({
       rpName,
       rpID: getRpID(req),
-      userID: Buffer.from('finance-user'),
       userName: 'finance',
       userDisplayName: 'Finance',
       attestationType: 'none',
@@ -124,6 +123,7 @@ app.post('/api/auth/webauthn/register-options', requireAuth, async (req, res) =>
         userVerification: 'required',
         residentKey: 'preferred',
       },
+      supportedAlgorithmIDs: [-7, -257],
     });
     challenges.set(options.challenge, { expiry: Date.now() + 120000 });
     res.json(options);

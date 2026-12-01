@@ -61,7 +61,8 @@ export function AuthProvider({ children }) {
     })
     const options = await optRes.json()
     if (!optRes.ok) throw new Error(options.error)
-    const attResp = await startRegistration(options)
+    // Support both old and new simplewebauthn browser API
+    const attResp = await startRegistration({ optionsJSON: options }).catch(() => startRegistration(options))
     const regRes = await fetch('/api/auth/webauthn/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -76,7 +77,7 @@ export function AuthProvider({ children }) {
     const optRes = await fetch('/api/auth/webauthn/auth-options')
     const options = await optRes.json()
     if (!optRes.ok) throw new Error(options.error)
-    const authResp = await startAuthentication(options)
+    const authResp = await startAuthentication({ optionsJSON: options }).catch(() => startAuthentication(options))
     const authRes = await fetch('/api/auth/webauthn/authenticate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
