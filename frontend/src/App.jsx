@@ -1,10 +1,12 @@
 import { Routes, Route, NavLink, Link } from 'react-router-dom'
 import { LayoutDashboard, Repeat, Settings, PieChart } from 'lucide-react'
+import { AuthProvider, useAuth } from './lib/auth'
 import Accounts from './pages/Accounts'
 import AccountRegister from './pages/AccountRegister'
 import Recurring from './pages/Recurring'
 import SettingsPage from './pages/Settings'
 import Reports from './pages/Reports'
+import LockScreen from './pages/LockScreen'
 
 function NavItem({ to, icon: Icon, label }) {
   return (
@@ -24,7 +26,17 @@ function NavItem({ to, icon: Icon, label }) {
   )
 }
 
-export default function App() {
+function AppContent() {
+  const { token, status, loading } = useAuth()
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-surface-400">Loading...</div>
+  }
+
+  if (!token || !status?.hasPin) {
+    return <LockScreen />
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-surface-800 dark:bg-surface-950/90">
@@ -36,47 +48,10 @@ export default function App() {
             <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-surface-100">Finance</h1>
           </Link>
           <nav className="hidden sm:flex items-center gap-1">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'
-                }`
-              }
-            >
-              Accounts
-            </NavLink>
-            <NavLink
-              to="/recurring"
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'
-                }`
-              }
-            >
-              Recurring
-            </NavLink>
-            <NavLink
-              to="/reports"
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'
-                }`
-              }
-            >
-              Reports
-            </NavLink>
-            <NavLink
-              to="/settings"
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'
-                }`
-              }
-            >
-              Settings
-            </NavLink>
+            <NavLink to="/" end className={({ isActive }) => `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'}`}>Accounts</NavLink>
+            <NavLink to="/recurring" className={({ isActive }) => `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'}`}>Recurring</NavLink>
+            <NavLink to="/reports" className={({ isActive }) => `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'}`}>Reports</NavLink>
+            <NavLink to="/settings" className={({ isActive }) => `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive ? 'bg-slate-200 text-slate-900 dark:bg-surface-800 dark:text-surface-100' : 'text-slate-600 hover:text-slate-900 dark:text-surface-400 dark:hover:text-surface-200'}`}>Settings</NavLink>
           </nav>
         </div>
       </header>
@@ -100,5 +75,13 @@ export default function App() {
         </div>
       </nav>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   )
 }

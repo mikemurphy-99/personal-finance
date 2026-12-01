@@ -1,13 +1,21 @@
 const API_BASE = '/api';
 
 async function request(path, options = {}) {
+  const token = sessionStorage.getItem('auth_token');
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
     ...options,
   });
+
+  if (res.status === 401) {
+    sessionStorage.removeItem('auth_token');
+    window.location.reload();
+    throw new Error('Session expired');
+  }
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: res.statusText }));

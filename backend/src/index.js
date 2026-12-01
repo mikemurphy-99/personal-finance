@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
 const { init } = require('./db');
@@ -14,9 +15,171 @@ app.use(express.json());
 
 let dbApi = null;
 
+// ========== AUTH ==========
+const sessions = new Map(); // token -> expiry
+const challenges = new Map(); // challengeId -> challenge
+
+function hashPin(pin) {
+  return crypto.createHash('sha256').update(pin).digest('hex');
+}
+
+function createSession() {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiry = Date.now() + 12 * 60 * 60 * 1000; // 12 hours
+  sessions.set(token, expiry);
+  return token;
+}
+
+function requireAuth(req, res, next) {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+  if (!token || !sessions.has(token) || sessions.get(token) < Date.now()) {
+    if (token) sessions.delete(token);
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
+}
+
+// Auth routes (public)
+app.get('/api/auth/status', (req, res) => {
+  try {
+    const pinRow = dbApi.get("SELECT value FROM settings WHERE key = 'pin_hash'");
+    const creds = dbApi.all('SELECT id FROM webauthn_credentials');
+    res.json({
+      hasPin: !!pinRow,
+      hasWebAuthn: creds.length > 0,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/setup', (req, res) => {
+  try {
+    const { pin } = req.body;
+    if (!pin || pin.length < 4) return res.status(400).json({ error: 'PIN must be at least 4 digits' });
+    const existing = dbApi.get("SELECT value FROM settings WHERE key = 'pin_hash'");
+    if (existing) return res.status(400).json({ error: 'PIN already set' });
+    dbApi.run("INSERT INTO settings (key, value) VALUES ('pin_hash', ?)", [hashPin(pin)]);
+    const token = createSession();
+    res.json({ success: true, token });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const { pin } = req.body;
+    const pinRow = dbApi.get("SELECT value FROM settings WHERE key = 'pin_hash'");
+    if (!pinRow) return res.status(400).json({ error: 'No PIN set' });
+    if (hashPin(pin) !== pinRow.value) return res.status(401).json({ error: 'Wrong PIN' });
+    const token = createSession();
+    res.json({ success: true, token });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/change-pin', requireAuth, (req, res) => {
+  try {
+    const { currentPin, newPin } = req.body;
+    if (!newPin || newPin.length < 4) return res.status(400).json({ error: 'New PIN must be at least 4 digits' });
+    const pinRow = dbApi.get("SELECT value FROM settings WHERE key = 'pin_hash'");
+    if (!pinRow || hashPin(currentPin) !== pinRow.value) return res.status(401).json({ error: 'Wrong current PIN' });
+    dbApi.run("UPDATE settings SET value = ? WHERE key = 'pin_hash'", [hashPin(newPin)]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// WebAuthn (simplified: store credential, verify by challenge)
+app.post('/api/auth/webauthn/register-options', requireAuth, (req, res) => {
+  try {
+    const challenge = crypto.randomBytes(32).toString('base64url');
+    const challengeId = uuidv4();
+    challenges.set(challengeId, { challenge, expiry: Date.now() + 60000 });
+    res.json({
+      challengeId,
+      challenge,
+      rp: { name: 'Finance', id: req.hostname },
+      user: { id: 'user', name: 'Finance User', displayName: 'Finance' },
+      pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+      timeout: 60000,
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/webauthn/register', requireAuth, (req, res) => {
+  try {
+    const { challengeId, credentialId, publicKey } = req.body;
+    const stored = challenges.get(challengeId);
+    if (!stored || stored.expiry < Date.now()) return res.status(400).json({ error: 'Challenge expired' });
+    challenges.delete(challengeId);
+    const id = uuidv4();
+    dbApi.run(
+      'INSERT INTO webauthn_credentials (id, credential_id, public_key) VALUES (?, ?, ?)',
+      [id, credentialId, publicKey]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/webauthn/auth-options', (req, res) => {
+  try {
+    const creds = dbApi.all('SELECT credential_id FROM webauthn_credentials');
+    if (creds.length === 0) return res.status(400).json({ error: 'No Face ID registered' });
+    const challenge = crypto.randomBytes(32).toString('base64url');
+    const challengeId = uuidv4();
+    challenges.set(challengeId, { challenge, expiry: Date.now() + 60000 });
+    res.json({
+      challengeId,
+      challenge,
+      allowCredentials: creds.map(c => ({ id: c.credential_id, type: 'public-key' })),
+      timeout: 60000,
+      userVerification: 'required',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/webauthn/authenticate', (req, res) => {
+  try {
+    const { challengeId, credentialId } = req.body;
+    const stored = challenges.get(challengeId);
+    if (!stored || stored.expiry < Date.now()) return res.status(400).json({ error: 'Challenge expired' });
+    challenges.delete(challengeId);
+    const cred = dbApi.get('SELECT id FROM webauthn_credentials WHERE credential_id = ?', [credentialId]);
+    if (!cred) return res.status(401).json({ error: 'Unknown credential' });
+    const token = createSession();
+    res.json({ success: true, token });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/auth/webauthn', requireAuth, (req, res) => {
+  try {
+    dbApi.run('DELETE FROM webauthn_credentials');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Serve frontend static files
 const frontendDist = path.join(__dirname, '../frontend/dist');
 app.use(express.static(frontendDist));
+
+// Protect all other API routes
+app.use('/api', requireAuth);
 
 // ========== ACCOUNTS ==========
 app.get('/api/accounts', (req, res) => {
