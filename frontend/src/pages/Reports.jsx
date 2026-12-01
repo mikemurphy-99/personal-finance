@@ -23,11 +23,29 @@ export default function Reports() {
     const d = new Date()
     return localDateStr(new Date(d.getFullYear(), d.getMonth(), 1))
   })
-  const [dateTo, setDateTo] = useState(() => {
-    const d = new Date()
-    return localDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0))
-  })
+  const [dateTo, setDateTo] = useState(() => localDateStr(new Date()))
   const [selectedCategory, setSelectedCategory] = useState(null)
+
+  const setRange = (type) => {
+    const now = new Date()
+    const y = now.getFullYear()
+    const m = now.getMonth()
+    if (type === 'thisMonth') {
+      setDateFrom(localDateStr(new Date(y, m, 1)))
+      setDateTo(localDateStr(now))
+    } else if (type === 'lastMonth') {
+      setDateFrom(localDateStr(new Date(y, m - 1, 1)))
+      setDateTo(localDateStr(new Date(y, m, 0)))
+    } else if (type === 'last30') {
+      const from = new Date(now)
+      from.setDate(from.getDate() - 29)
+      setDateFrom(localDateStr(from))
+      setDateTo(localDateStr(now))
+    } else if (type === 'ytd') {
+      setDateFrom(localDateStr(new Date(y, 0, 1)))
+      setDateTo(localDateStr(now))
+    }
+  }
 
   useEffect(() => {
     Promise.all([
@@ -75,6 +93,23 @@ export default function Reports() {
         <div>
           <label className="label">To</label>
           <input className="input" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+        </div>
+        <div className="flex gap-1 ml-2">
+          {[
+            ['thisMonth', 'This month'],
+            ['lastMonth', 'Last month'],
+            ['last30', 'Last 30 days'],
+            ['ytd', 'Year to date'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setRange(key)}
+              className="btn-secondary text-xs px-2.5 py-1.5"
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
