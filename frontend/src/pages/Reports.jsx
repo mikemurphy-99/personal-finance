@@ -8,15 +8,25 @@ function formatMoney(amount) {
   }).format(amount || 0)
 }
 
+function localDateStr(d) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 export default function Reports() {
   const [transactions, setTransactions] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date()
-    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0]
+    return localDateStr(new Date(d.getFullYear(), d.getMonth(), 1))
   })
-  const [dateTo, setDateTo] = useState(() => new Date().toISOString().split('T')[0])
+  const [dateTo, setDateTo] = useState(() => {
+    const d = new Date()
+    return localDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0))
+  })
   const [selectedCategory, setSelectedCategory] = useState(null)
 
   useEffect(() => {
