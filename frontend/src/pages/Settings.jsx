@@ -116,9 +116,14 @@ export default function Settings() {
       return
     }
     try {
+      const token = sessionStorage.getItem('auth_token')
       const formData = new FormData()
       formData.append('file', file)
-      const res = await fetch('/api/restore', { method: 'POST', body: formData })
+      const res = await fetch('/api/restore', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      })
       if (!res.ok) throw new Error('Restore failed')
       alert('Restored. Reloading...')
       window.location.reload()
