@@ -52,7 +52,7 @@ export default function LockScreen() {
             value={pin}
             onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
             autoFocus
-            autoComplete="off"
+            autoComplete="current-password"
             required
           />
           {isSetup && (
@@ -64,7 +64,7 @@ export default function LockScreen() {
               placeholder="Confirm PIN"
               value={confirm}
               onChange={e => setConfirm(e.target.value.replace(/\D/g, ''))}
-              autoComplete="off"
+              autoComplete="current-password"
               required
             />
           )}

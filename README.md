@@ -12,7 +12,7 @@ Clean, minimal personal finance tracker. Runs in Docker (tested on Raspberry Pi 
 - CSV import from bank statements
 - Search and filters on the register
 - Simple reports (income vs expense by category)
-- Backup / restore
+- Backup / restore (manual) + daily auto-backup to host directory
 - Dark mode
 - Mobile-friendly (works as a home screen web app)
 
@@ -26,7 +26,16 @@ docker compose up -d --build
 
 Open `http://localhost:3000` (or your host's IP).
 
-## Data
+## Auto-backup
+
+Daily backups are written to `/home/pi/Data/Backup/FinanceApp` on the host (last 14 kept).  
+Create the directory before starting:
+
+```bash
+mkdir -p /home/pi/Data/Backup/FinanceApp
+```
+
+The compose file mounts it at `/app/backups` inside the container.
 
 Data is stored in a Docker volume (`finance-data`). It survives container rebuilds.
 

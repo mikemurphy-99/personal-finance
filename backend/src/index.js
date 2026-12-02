@@ -247,7 +247,44 @@ app.use(express.static(frontendDist));
 // Protect all other API routes
 app.use('/api', requireAuth);
 
-// ========== ACCOUNTS ==========
+// ========== AUTO BACKUP ==========
+const backupDir = process.env.BACKUP_DIR || path.join(__dirname, '../../backups');
+if (!fs.existsSync(backupDir)) {
+  try { fs.mkdirSync(backupDir, { recursive: true }); } catch (e) { console.log('Backup dir note:', e.message); }
+}
+
+function doBackup() {
+  try {
+    const dataDir = process.env.DATA_DIR || path.join(__dirname, '../../data');
+    const dbPath = path.join(dataDir, 'finance.db');
+    if (!fs.existsSync(dbPath)) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const dest = path.join(backupDir, `finance-backup-${stamp}.db`);
+    fs.copyFileSync(dbPath, dest);
+    // Keep last 14
+    const files = fs.readdirSync(backupDir)
+      .filter(f => f.startsWith('finance-backup-') && f.endsWith('.db'))
+      .sort()
+      .reverse();
+    files.slice(14).forEach(f => fs.unlinkSync(path.join(backupDir, f)));
+    console.log('Auto-backup written:', dest);
+  } catch (err) {
+    console.error('Auto-backup failed:', err.message);
+  }
+}
+
+// Run daily at ~3am (check every hour)
+setInterval(() => {
+  const hour = new Date().getHours();
+  if (hour === 3) doBackup();
+}, 60 * 60 * 1000);
+
+// Also run once on startup if no backup today
+setTimeout(() => {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const today = path.join(backupDir, `finance-backup-${stamp}.db`);
+  if (!fs.existsSync(today)) doBackup();
+}, 5000);
 app.get('/api/accounts', (req, res) => {
   try {
     const accounts = dbApi.all(`

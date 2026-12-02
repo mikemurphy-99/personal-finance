@@ -91,7 +91,11 @@ export default function Settings() {
 
   const downloadBackup = async () => {
     try {
-      const res = await fetch('/api/backup')
+      const token = sessionStorage.getItem('auth_token')
+      const res = await fetch('/api/backup', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!res.ok) throw new Error('Backup failed')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -266,7 +270,10 @@ export default function Settings() {
             <input type="file" accept=".db" onChange={restoreBackup} className="hidden" />
           </label>
         </div>
-        <p className="text-xs text-surface-500">Backup downloads your database. Restore replaces all current data.</p>
+        <p className="text-xs text-surface-500">
+          Daily auto-backup runs to <code>/home/pi/Data/Backup/FinanceApp</code> (keeps last 14). 
+          Manual backup downloads a copy. Restore replaces all current data.
+        </p>
       </section>
     </div>
   )

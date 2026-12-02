@@ -6,10 +6,12 @@ services:
       - "3000:3000"
     volumes:
       - finance-data:/app/data
+      - /home/pi/Data/Backup/FinanceApp:/app/backups
     restart: unless-stopped
     environment:
       - PORT=3000
       - DATA_DIR=/app/data
+      - BACKUP_DIR=/app/backups
 
 volumes:
   finance-data:
