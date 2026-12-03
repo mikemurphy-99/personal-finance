@@ -49,8 +49,7 @@ export default function AccountRegister() {
     to_account_id: '',
     from_account_id: '',
   })
-  const [splits, setSplits] = useState([])
-  const [splitMode, setSplitMode] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
   const [showNewCat, setShowNewCat] = useState(false)
 
   const load = async () => {
@@ -88,8 +87,6 @@ export default function AccountRegister() {
     setShowForm(false)
     setShowNewCat(false)
     setNewCatName('')
-    setSplits([])
-    setSplitMode(false)
   }
 
   const handleSubmit = async (e) => {
@@ -135,14 +132,8 @@ export default function AccountRegister() {
         }
         if (editing) {
           await api.updateTransaction(editing.id, payload)
-          if (splitMode && splits.length > 0) {
-            await api.setSplits(editing.id, splits)
-          }
         } else {
-          const created = await api.createTransaction(payload)
-          if (splitMode && splits.length > 0 && created?.id) {
-            await api.setSplits(created.id, splits)
-          }
+          await api.createTransaction(payload)
         }
       }
       resetForm()
@@ -445,72 +436,28 @@ export default function AccountRegister() {
           )}
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="label mb-0">Category</label>
+            <label className="label">Category</label>
+            <div className="flex gap-2">
+              <select
+                className="input flex-1"
+                value={form.category_id}
+                onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+              >
+                <option value="">No category</option>
+                {filteredCategories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
               <button
                 type="button"
-                onClick={() => setSplitMode(!splitMode)}
-                className="text-xs text-emerald-400 hover:text-emerald-300"
+                onClick={() => setShowNewCat(!showNewCat)}
+                className="btn-secondary px-3"
+                title="Add new category"
               >
-                {splitMode ? 'Single category' : 'Split'}
+                <Plus size={16} />
               </button>
             </div>
-            {!splitMode ? (
-              <div className="flex gap-2">
-                <select
-                  className="input flex-1"
-                  value={form.category_id}
-                  onChange={(e) => setForm({ ...form, category_id: e.target.value })}
-                >
-                  <option value="">No category</option>
-                  {filteredCategories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => setShowNewCat(!showNewCat)} className="btn-secondary px-3" title="Add new category">
-                  <Plus size={16} />
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {splits.map((s, i) => (
-                  <div key={i} className="flex gap-2">
-                    <select
-                      className="input flex-1"
-                      value={s.category_id || ''}
-                      onChange={e => setSplits(splits.map((x, j) => j === i ? {...x, category_id: e.target.value} : x))}
-                    >
-                      <option value="">Category</option>
-                      {filteredCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                    <input
-                      className="input w-24"
-                      type="number"
-                      step="0.01"
-                      placeholder="Amount"
-                      value={s.amount}
-                      onChange={e => setSplits(splits.map((x, j) => j === i ? {...x, amount: e.target.value} : x))}
-                    />
-                    <button type="button" onClick={() => setSplits(splits.filter((_, j) => j !== i))} className="btn-secondary px-2 text-red-400">
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setSplits([...splits, { category_id: '', amount: '' }])}
-                  className="btn-secondary text-sm"
-                >
-                  + Add split
-                </button>
-                {splits.length > 0 && (
-                  <p className="text-xs text-surface-500">
-                    Split total: {splits.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0).toFixed(2)}
-                  </p>
-                )}
-              </div>
-            )}
-            {showNewCat && !splitMode && (
+            {showNewCat && (
               <div className="flex gap-2 mt-2">
                 <input
                   className="input flex-1"
@@ -519,7 +466,9 @@ export default function AccountRegister() {
                   placeholder={`New ${form.type} category`}
                   onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), createCategoryInline())}
                 />
-                <button type="button" onClick={createCategoryInline} className="btn-primary px-3">Add</button>
+                <button type="button" onClick={createCategoryInline} className="btn-primary px-3">
+                  Add
+                </button>
               </div>
             )}
           </div>
