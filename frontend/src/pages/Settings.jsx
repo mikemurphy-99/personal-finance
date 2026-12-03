@@ -15,10 +15,7 @@ export default function Settings() {
   const [editBalance, setEditBalance] = useState('')
   const [showCatForm, setShowCatForm] = useState(false)
   const [catForm, setCatForm] = useState({ name: '', type: 'expense' })
-  const [rules, setRules] = useState([])
   const [autoBackup, setAutoBackup] = useState(true)
-  const [ruleForm, setRuleForm] = useState({ pattern: '', category_id: '', account_id: '' })
-  const [showRuleForm, setShowRuleForm] = useState(false)
 
   const load = async () => {
     try {
@@ -26,13 +23,9 @@ export default function Settings() {
       setAccounts(accs)
       setCategories(cats)
       try {
-        const rls = await api.getRules()
-        setRules(Array.isArray(rls) ? rls : [])
-      } catch (e) { console.warn('Rules load failed', e) }
-      try {
         const settings = await api.getSettings()
         setAutoBackup(settings?.auto_backup !== 'off')
-      } catch (e) { console.warn('Settings load failed', e) }
+      } catch (e) { /* ignore */ }
     } catch (err) {
       setError(err.message)
     } finally {
@@ -102,26 +95,7 @@ export default function Settings() {
     } catch (err) { setError(err.message) }
   }
 
-  const createRule = async (e) => {
-    e.preventDefault()
-    try {
-      await api.createRule({
-        pattern: ruleForm.pattern,
-        category_id: ruleForm.category_id,
-        account_id: ruleForm.account_id || null,
-      })
-      setRuleForm({ pattern: '', category_id: '', account_id: '' })
-      setShowRuleForm(false)
-      load()
-    } catch (err) { setError(err.message) }
   }
-
-  const deleteRule = async (id) => {
-    if (!confirm('Delete this rule?')) return
-    try { await api.deleteRule(id); load() } catch (err) { setError(err.message) }
-  }
-
-  const deleteCategory = async (id, name) => {
     if (!confirm(`Delete category "${name}"?`)) return
     try {
       await api.deleteCategory(id)
@@ -321,48 +295,6 @@ export default function Settings() {
         </div>
       </section>
 
-      {/* Rules */}
-      <section className="card space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-medium">Auto-categorize Rules</h3>
-          <button onClick={() => setShowRuleForm(!showRuleForm)} className="btn-primary text-sm py-1.5">
-            <Plus size={14} /> Add
-          </button>
-        </div>
-        <p className="text-xs text-surface-500">When importing a CSV, match payee text to a category.</p>
-        {showRuleForm && (
-          <form onSubmit={createRule} className="space-y-3 pb-4 border-b border-surface-800">
-            <input className="input" placeholder="Payee contains (e.g. Superstore)" value={ruleForm.pattern} onChange={e => setRuleForm({...ruleForm, pattern: e.target.value})} required />
-            <select className="input" value={ruleForm.category_id} onChange={e => setRuleForm({...ruleForm, category_id: e.target.value})} required>
-              <option value="">Category</option>
-              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select className="input" value={ruleForm.account_id} onChange={e => setRuleForm({...ruleForm, account_id: e.target.value})}>
-              <option value="">Any account</option>
-              {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-            <div className="flex gap-2 justify-end">
-              <button type="button" onClick={() => setShowRuleForm(false)} className="btn-secondary text-sm">Cancel</button>
-              <button type="submit" className="btn-primary text-sm">Create</button>
-            </div>
-          </form>
-        )}
-        <div className="space-y-1">
-          {rules.map(r => (
-            <div key={r.id} className="flex items-center justify-between py-2 group">
-              <span className="text-sm">
-                <span className="font-medium">{r.pattern}</span>
-                <span className="text-surface-500"> → {r.category_name}</span>
-                {r.account_name && <span className="text-surface-500 text-xs"> ({r.account_name})</span>}
-              </span>
-              <button onClick={() => deleteRule(r.id)} className="p-1.5 text-surface-600 hover:text-red-400 opacity-0 group-hover:opacity-100">
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-          {rules.length === 0 && <p className="text-sm text-surface-500">No rules yet.</p>}
-        </div>
-      </section>
       <section className="card space-y-3">
         <h3 className="font-medium">Data</h3>
         <div className="flex flex-wrap gap-3">

@@ -398,31 +398,6 @@ app.delete('/api/rules/:id', (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ========== SPLITS ==========
-app.get('/api/transactions/:id/splits', (req, res) => {
-  try {
-    const splits = dbApi.all(`
-      SELECT s.*, c.name as category_name
-      FROM splits s LEFT JOIN categories c ON s.category_id = c.id
-      WHERE s.transaction_id = ?
-    `, [req.params.id]);
-    res.json(splits);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/transactions/:id/splits', (req, res) => {
-  try {
-    const { splits } = req.body; // array of {category_id, amount, description}
-    if (!Array.isArray(splits)) return res.status(400).json({ error: 'splits array required' });
-    dbApi.run('DELETE FROM splits WHERE transaction_id = ?', [req.params.id]);
-    for (const s of splits) {
-      dbApi.run('INSERT INTO splits (id, transaction_id, category_id, amount, description) VALUES (?, ?, ?, ?, ?)',
-        [uuidv4(), req.params.id, s.category_id || null, parseFloat(s.amount), s.description || null]);
-    }
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
 // ========== SETTINGS ==========
 app.get('/api/settings', (req, res) => {
   try {

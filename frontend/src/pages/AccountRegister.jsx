@@ -49,8 +49,6 @@ export default function AccountRegister() {
     to_account_id: '',
     from_account_id: '',
   })
-  const [splits, setSplits] = useState([])
-  const [splitMode, setSplitMode] = useState(false)
   const [showNewCat, setShowNewCat] = useState(false)
 
   const load = async () => {
