@@ -15,13 +15,20 @@ export default function Settings() {
   const [editBalance, setEditBalance] = useState('')
   const [showCatForm, setShowCatForm] = useState(false)
   const [catForm, setCatForm] = useState({ name: '', type: 'expense' })
-  const { logout } = useAuth()
+  const [rules, setRules] = useState([])
+  const [autoBackup, setAutoBackup] = useState(true)
+  const [ruleForm, setRuleForm] = useState({ pattern: '', category_id: '', account_id: '' })
+  const [showRuleForm, setShowRuleForm] = useState(false)
 
   const load = async () => {
     try {
-      const [accs, cats] = await Promise.all([api.getAccounts(), api.getCategories()])
+      const [accs, cats, rls, settings] = await Promise.all([
+        api.getAccounts(), api.getCategories(), api.getRules(), api.getSettings()
+      ])
       setAccounts(accs)
       setCategories(cats)
+      setRules(rls)
+      setAutoBackup(settings.auto_backup !== 'off')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -79,7 +86,32 @@ export default function Settings() {
     }
   }
 
-  const deleteCategory = async (id, name) => {
+  const toggleAutoBackup = async () => {
+    const next = !autoBackup
+    try {
+      await api.setSetting('auto_backup', next ? 'on' : 'off')
+      setAutoBackup(next)
+    } catch (err) { setError(err.message) }
+  }
+
+  const createRule = async (e) => {
+    e.preventDefault()
+    try {
+      await api.createRule({
+        pattern: ruleForm.pattern,
+        category_id: ruleForm.category_id,
+        account_id: ruleForm.account_id || null,
+      })
+      setRuleForm({ pattern: '', category_id: '', account_id: '' })
+      setShowRuleForm(false)
+      load()
+    } catch (err) { setError(err.message) }
+  }
+
+  const deleteRule = async (id) => {
+    if (!confirm('Delete this rule?')) return
+    try { await api.deleteRule(id); load() } catch (err) { setError(err.message) }
+  }
     if (!confirm(`Delete category "${name}"?`)) return
     try {
       await api.deleteCategory(id)
@@ -263,7 +295,64 @@ export default function Settings() {
         <button onClick={logout} className="btn-secondary text-sm">Lock app</button>
       </section>
 
-      {/* Backup / Restore */}
+      {/* Auto-backup */}
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-medium">Auto-backup</h3>
+            <p className="text-xs text-surface-500">Daily backup to /home/pi/Data/Backup/FinanceApp</p>
+          </div>
+          <button
+            onClick={toggleAutoBackup}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${autoBackup ? 'bg-emerald-600' : 'bg-surface-700'}`}
+          >
+            <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${autoBackup ? 'translate-x-6' : 'translate-x-1'}`} />
+          </button>
+        </div>
+      </section>
+
+      {/* Rules */}
+      <section className="card space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-medium">Auto-categorize Rules</h3>
+          <button onClick={() => setShowRuleForm(!showRuleForm)} className="btn-primary text-sm py-1.5">
+            <Plus size={14} /> Add
+          </button>
+        </div>
+        <p className="text-xs text-surface-500">When importing a CSV, match payee text to a category.</p>
+        {showRuleForm && (
+          <form onSubmit={createRule} className="space-y-3 pb-4 border-b border-surface-800">
+            <input className="input" placeholder="Payee contains (e.g. Superstore)" value={ruleForm.pattern} onChange={e => setRuleForm({...ruleForm, pattern: e.target.value})} required />
+            <select className="input" value={ruleForm.category_id} onChange={e => setRuleForm({...ruleForm, category_id: e.target.value})} required>
+              <option value="">Category</option>
+              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select className="input" value={ruleForm.account_id} onChange={e => setRuleForm({...ruleForm, account_id: e.target.value})}>
+              <option value="">Any account</option>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setShowRuleForm(false)} className="btn-secondary text-sm">Cancel</button>
+              <button type="submit" className="btn-primary text-sm">Create</button>
+            </div>
+          </form>
+        )}
+        <div className="space-y-1">
+          {rules.map(r => (
+            <div key={r.id} className="flex items-center justify-between py-2 group">
+              <span className="text-sm">
+                <span className="font-medium">{r.pattern}</span>
+                <span className="text-surface-500"> → {r.category_name}</span>
+                {r.account_name && <span className="text-surface-500 text-xs"> ({r.account_name})</span>}
+              </span>
+              <button onClick={() => deleteRule(r.id)} className="p-1.5 text-surface-600 hover:text-red-400 opacity-0 group-hover:opacity-100">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          {rules.length === 0 && <p className="text-sm text-surface-500">No rules yet.</p>}
+        </div>
+      </section>
       <section className="card space-y-3">
         <h3 className="font-medium">Data</h3>
         <div className="flex flex-wrap gap-3">
