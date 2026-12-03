@@ -112,6 +112,8 @@ export default function Settings() {
     if (!confirm('Delete this rule?')) return
     try { await api.deleteRule(id); load() } catch (err) { setError(err.message) }
   }
+
+  const deleteCategory = async (id, name) => {
     if (!confirm(`Delete category "${name}"?`)) return
     try {
       await api.deleteCategory(id)
