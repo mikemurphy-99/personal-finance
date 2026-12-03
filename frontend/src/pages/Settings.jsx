@@ -22,13 +22,17 @@ export default function Settings() {
 
   const load = async () => {
     try {
-      const [accs, cats, rls, settings] = await Promise.all([
-        api.getAccounts(), api.getCategories(), api.getRules(), api.getSettings()
-      ])
+      const [accs, cats] = await Promise.all([api.getAccounts(), api.getCategories()])
       setAccounts(accs)
       setCategories(cats)
-      setRules(rls)
-      setAutoBackup(settings.auto_backup !== 'off')
+      try {
+        const rls = await api.getRules()
+        setRules(Array.isArray(rls) ? rls : [])
+      } catch (e) { console.warn('Rules load failed', e) }
+      try {
+        const settings = await api.getSettings()
+        setAutoBackup(settings?.auto_backup !== 'off')
+      } catch (e) { console.warn('Settings load failed', e) }
     } catch (err) {
       setError(err.message)
     } finally {
