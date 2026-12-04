@@ -16,6 +16,7 @@ export default function Settings() {
   const [showCatForm, setShowCatForm] = useState(false)
   const [catForm, setCatForm] = useState({ name: '', type: 'expense' })
   const [autoBackup, setAutoBackup] = useState(true)
+  const { logout } = useAuth()
 
   const load = async () => {
     try {
