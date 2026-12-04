@@ -37,6 +37,8 @@ export const api = {
   // Categories
   getCategories: () => request('/categories'),
   createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
+  deleteCategory: (id) => request(`/categories/${id}`, { method: 'DELETE' }),
+  createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
   getSettings: () => request('/settings'),
   setSetting: (key, value) => request('/settings', { method: 'POST', body: JSON.stringify({ key, value }) }),
 
