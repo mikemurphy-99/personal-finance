@@ -263,6 +263,7 @@ function doBackup() {
     const stamp = new Date().toISOString().slice(0, 10);
     const dest = path.join(backupDir, `finance-backup-${stamp}.db`);
     fs.copyFileSync(dbPath, dest);
+    // Keep last 14
     const files = fs.readdirSync(backupDir)
       .filter(f => f.startsWith('finance-backup-') && f.endsWith('.db'))
       .sort()
@@ -359,63 +360,7 @@ app.delete('/api/accounts/:id', (req, res) => {
   }
 });
 
-app.post('/api/backup/now', (req, res) => {
-  try {
-    doBackup();
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-app.get('/api/rules', (req, res) => {
-  try {
-    const rules = dbApi.all(`
-      SELECT r.*, c.name as category_name, a.name as account_name
-      FROM rules r
-      LEFT JOIN categories c ON r.category_id = c.id
-      LEFT JOIN accounts a ON r.account_id = a.id
-      ORDER BY r.pattern
-    `);
-    res.json(rules);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/rules', (req, res) => {
-  try {
-    const { pattern, category_id, account_id } = req.body;
-    if (!pattern || !category_id) return res.status(400).json({ error: 'Pattern and category required' });
-    const id = uuidv4();
-    dbApi.run('INSERT INTO rules (id, pattern, category_id, account_id) VALUES (?, ?, ?, ?)',
-      [id, pattern.trim(), category_id, account_id || null]);
-    res.status(201).json(dbApi.get('SELECT * FROM rules WHERE id = ?', [id]));
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.delete('/api/rules/:id', (req, res) => {
-  try {
-    dbApi.run('DELETE FROM rules WHERE id = ?', [req.params.id]);
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-// ========== SETTINGS ==========
-app.get('/api/settings', (req, res) => {
-  try {
-    const rows = dbApi.all('SELECT * FROM settings');
-    const obj = {};
-    rows.forEach(r => { obj[r.key] = r.value; });
-    res.json(obj);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/settings', (req, res) => {
-  try {
-    const { key, value } = req.body;
-    if (!key) return res.status(400).json({ error: 'key required' });
-    dbApi.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, String(value)]);
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+// ========== CATEGORIES ==========
 app.get('/api/categories', (req, res) => {
   try {
     const categories = dbApi.all('SELECT * FROM categories ORDER BY type, name');
@@ -790,7 +735,32 @@ app.post('/api/transfers', (req, res) => {
 });
 
 // Backup
-app.get('/api/backup', (req, res) => {
+app.post('/api/backup/now', requireAuth, (req, res) => {
+  try {
+    doBackup();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/settings', requireAuth, (req, res) => {
+  try {
+    const rows = dbApi.all('SELECT * FROM settings');
+    const obj = {};
+    rows.forEach(r => { obj[r.key] = r.value; });
+    res.json(obj);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/settings', requireAuth, (req, res) => {
+  try {
+    const { key, value } = req.body;
+    if (!key) return res.status(400).json({ error: 'key required' });
+    dbApi.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, String(value)]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
   try {
     const dataDir = process.env.DATA_DIR || path.join(__dirname, '../../data');
     const dbPath = path.join(dataDir, 'finance.db');
@@ -877,22 +847,10 @@ app.post('/api/accounts/:id/import', (req, res) => {
       }
 
       const id = uuidv4();
-      let categoryId = null;
-      // Apply rules
-      const rules = dbApi.all('SELECT * FROM rules');
-      const text = (description || '').toLowerCase();
-      for (const rule of rules) {
-        if (text.includes(rule.pattern.toLowerCase())) {
-          if (!rule.account_id || rule.account_id === accountId) {
-            categoryId = rule.category_id;
-            break;
-          }
-        }
-      }
       dbApi.run(`
-        INSERT INTO transactions (id, account_id, amount, type, description, date, reconciled, category_id)
-        VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-      `, [id, accountId, amount, type, description || null, date, categoryId]);
+        INSERT INTO transactions (id, account_id, amount, type, description, date, reconciled)
+        VALUES (?, ?, ?, ?, ?, ?, 0)
+      `, [id, accountId, amount, type, description || null, date]);
 
       imported++;
     }

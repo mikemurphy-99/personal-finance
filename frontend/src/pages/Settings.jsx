@@ -89,13 +89,10 @@ export default function Settings() {
       await api.setSetting('auto_backup', next ? 'on' : 'off')
       setAutoBackup(next)
       if (next) {
-        // Trigger immediate backup when turned on
         await fetch('/api/backup/now', { method: 'POST', headers: { Authorization: `Bearer ${sessionStorage.getItem('auth_token')}` } })
       }
     } catch (err) { setError(err.message) }
   }
-
-  const deleteCategory = async (id, name) => {
     if (!confirm(`Delete category "${name}"?`)) return
     try {
       await api.deleteCategory(id)
@@ -295,6 +292,7 @@ export default function Settings() {
         </div>
       </section>
 
+      {/* Backup / Restore */}
       <section className="card space-y-3">
         <h3 className="font-medium">Data</h3>
         <div className="flex flex-wrap gap-3">

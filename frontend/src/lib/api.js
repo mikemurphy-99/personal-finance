@@ -37,11 +37,6 @@ export const api = {
   // Categories
   getCategories: () => request('/categories'),
   createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
-  getRules: () => request('/rules'),
-  createRule: (data) => request('/rules', { method: 'POST', body: JSON.stringify(data) }),
-  deleteRule: (id) => request(`/rules/${id}`, { method: 'DELETE' }),
-  getSplits: (txId) => request(`/transactions/${txId}/splits`),
-  setSplits: (txId, splits) => request(`/transactions/${txId}/splits`, { method: 'POST', body: JSON.stringify({ splits }) }),
   getSettings: () => request('/settings'),
   setSetting: (key, value) => request('/settings', { method: 'POST', body: JSON.stringify({ key, value }) }),
 

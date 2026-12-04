@@ -107,26 +107,6 @@ async function init() {
       FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL
     );
 
-    CREATE TABLE IF NOT EXISTS splits (
-      id TEXT PRIMARY KEY,
-      transaction_id TEXT NOT NULL,
-      category_id TEXT,
-      amount REAL NOT NULL,
-      description TEXT,
-      FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
-      FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS rules (
-      id TEXT PRIMARY KEY,
-      pattern TEXT NOT NULL,
-      category_id TEXT NOT NULL,
-      account_id TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
-      FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
-    );
-
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT
@@ -175,8 +155,6 @@ async function init() {
     if (!recColNames.includes('one_time')) {
       run("ALTER TABLE recurring ADD COLUMN one_time INTEGER DEFAULT 0");
     }
-
-    // Splits and rules tables (created above if missing)
 
     // Allow 'transfer' type on recurring (recreate table if needed)
     const tableSql = get("SELECT sql FROM sqlite_master WHERE type='table' AND name='recurring'");
