@@ -761,6 +761,8 @@ app.post('/api/settings', requireAuth, (req, res) => {
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+app.get('/api/backup', requireAuth, (req, res) => {
   try {
     const dataDir = process.env.DATA_DIR || path.join(__dirname, '../../data');
     const dbPath = path.join(dataDir, 'finance.db');
