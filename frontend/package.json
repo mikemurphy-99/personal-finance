@@ -1,7 +1,7 @@
 {
   "name": "finance-app-frontend",
   "private": true,
-  "version": "4.22.6",
+  "version": "4.22.7",
   "type": "module",
   "scripts": {
     "dev": "vite",

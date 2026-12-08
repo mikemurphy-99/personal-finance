@@ -116,7 +116,9 @@ export default function Settings() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `finance-backup-${new Date().toISOString().slice(0, 10)}.db`
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      a.download = `finance-backup-${stamp}.db`
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {
