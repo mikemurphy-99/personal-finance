@@ -260,7 +260,8 @@ function doBackup() {
     const dataDir = process.env.DATA_DIR || path.join(__dirname, '../../data');
     const dbPath = path.join(dataDir, 'finance.db');
     if (!fs.existsSync(dbPath)) return;
-    const stamp = new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     const dest = path.join(backupDir, `finance-backup-${stamp}.db`);
     fs.copyFileSync(dbPath, dest);
     // Keep last 14
@@ -283,7 +284,8 @@ setInterval(() => {
 
 // Also run once on startup if no backup today
 setTimeout(() => {
-  const stamp = new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const today = path.join(backupDir, `finance-backup-${stamp}.db`);
   if (!fs.existsSync(today)) doBackup();
 }, 5000);
