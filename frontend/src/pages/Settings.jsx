@@ -284,7 +284,7 @@ export default function Settings() {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-medium">Auto-backup</h3>
-            <p className="text-xs text-surface-500">Daily backup to /home/pi/Data/Backup/FinanceApp</p>
+            <p className="text-xs text-surface-500">Daily backup to /home/pi/Data/Backup/FinanceApp · keeps last 14</p>
           </div>
           <button
             onClick={toggleAutoBackup}
@@ -308,8 +308,7 @@ export default function Settings() {
           </label>
         </div>
         <p className="text-xs text-surface-500">
-          Daily auto-backup runs to <code>/home/pi/Data/Backup/FinanceApp</code> (keeps last 14). 
-          Manual backup downloads a copy. Restore replaces all current data.
+          Backup downloads a copy. Restore replaces all current data.
         </p>
       </section>
     </div>
