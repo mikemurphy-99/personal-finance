@@ -33,12 +33,12 @@ export async function getServerToday() {
     _todayCache = res.today;
     return _todayCache;
   } catch {
-    // fallback to local
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   }
 }
-  // Accounts
+
+export const api = {
   getAccounts: () => request('/accounts'),
   createAccount: (data) => request('/accounts', { method: 'POST', body: JSON.stringify(data) }),
   updateAccount: (id, data) => request(`/accounts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -46,15 +46,14 @@ export async function getServerToday() {
   importCsv: (accountId, csv) => request(`/accounts/${accountId}/import`, { method: 'POST', body: JSON.stringify({ csv }) }),
   transfer: (data) => request('/transfers', { method: 'POST', body: JSON.stringify(data) }),
 
-  // Categories
   getCategories: () => request('/categories'),
   createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
   deleteCategory: (id) => request(`/categories/${id}`, { method: 'DELETE' }),
-  createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
-  getToday: () => request('/today'),
-  setSetting: (key, value) => request('/settings', { method: 'POST', body: JSON.stringify({ key, value }) }),
 
-  // Transactions
+  getSettings: () => request('/settings'),
+  setSetting: (key, value) => request('/settings', { method: 'POST', body: JSON.stringify({ key, value }) }),
+  getToday: () => request('/today'),
+
   getTransactions: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/transactions${query ? `?${query}` : ''}`);
@@ -63,7 +62,6 @@ export async function getServerToday() {
   updateTransaction: (id, data) => request(`/transactions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteTransaction: (id) => request(`/transactions/${id}`, { method: 'DELETE' }),
 
-  // Recurring
   getRecurring: () => request('/recurring'),
   createRecurring: (data) => request('/recurring', { method: 'POST', body: JSON.stringify(data) }),
   updateRecurring: (id, data) => request(`/recurring/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
