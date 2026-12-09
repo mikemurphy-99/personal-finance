@@ -31,6 +31,7 @@ export default function AccountRegister() {
   const [error, setError] = useState('')
   const [selectedTx, setSelectedTx] = useState(null)
   const [serverToday, setServerToday] = useState('')
+  const [importResult, setImportResult] = useState(null)
 
   useEffect(() => {
     getServerToday().then(setServerToday)
