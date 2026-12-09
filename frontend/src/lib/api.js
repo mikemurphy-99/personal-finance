@@ -67,6 +67,6 @@ export async function getServerToday() {
   getRecurring: () => request('/recurring'),
   createRecurring: (data) => request('/recurring', { method: 'POST', body: JSON.stringify(data) }),
   updateRecurring: (id, data) => request(`/recurring/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  deleteRecurring: (id) => request(`/recurring/${id}`, { method: 'DELETE' }),
-  postRecurring: (id, data = {}) => request(`/recurring/${id}/post`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteRecurring: (id) => request('/recurring/' + id, { method: 'DELETE' }),
+  postRecurring: (id, data = {}) => request('/recurring/' + id + '/post', { method: 'POST', body: JSON.stringify(data) }),
 };
