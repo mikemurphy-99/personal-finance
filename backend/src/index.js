@@ -289,7 +289,11 @@ setTimeout(() => {
   const today = path.join(backupDir, `finance-backup-${stamp}.db`);
   if (!fs.existsSync(today)) doBackup();
 }, 5000);
-app.get('/api/accounts', (req, res) => {
+app.get('/api/today', (req, res) => {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  res.json({ today });
+});
   try {
     const accounts = dbApi.all(`
       SELECT a.*,

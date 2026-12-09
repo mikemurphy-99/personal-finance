@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Plus, Trash2, Send, Pencil, Download } from 'lucide-react'
-import { api } from '../lib/api'
+import { api, getServerToday } from '../lib/api'
 
 function formatMoney(amount) {
   return new Intl.NumberFormat('en-CA', {
@@ -33,6 +33,11 @@ export default function Recurring() {
   })
   const [newCatName, setNewCatName] = useState('')
   const [showNewCat, setShowNewCat] = useState(false)
+  const [serverToday, setServerToday] = useState('')
+
+  useEffect(() => {
+    getServerToday().then(setServerToday)
+  }, [])
 
   const load = async () => {
     try {
@@ -138,7 +143,7 @@ export default function Recurring() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `recurring-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `recurring-${serverToday || 'export'}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -176,7 +181,7 @@ export default function Recurring() {
       }
       await api.postRecurring(item.id, {
         account_id: item.account_id || (accounts[0] && accounts[0].id),
-        date: item.due_date || new Date().toISOString().split('T')[0],
+        date: item.due_date || serverToday,
       })
       // Brief success feedback could go here
       load()

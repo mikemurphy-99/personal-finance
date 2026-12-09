@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Pencil, Upload } from 'lucide-react'
-import { api } from '../lib/api'
+import { api, getServerToday } from '../lib/api'
 
 function formatMoney(amount) {
   if (amount == null || amount === 0) return ''
@@ -25,12 +25,16 @@ export default function AccountRegister() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [showTransfer, setShowTransfer] = useState(false)
-  const [transferForm, setTransferForm] = useState({ to_account_id: '', amount: '', date: new Date().toISOString().split('T')[0], description: '' })
+  const [transferForm, setTransferForm] = useState({ to_account_id: '', amount: '', date: '', description: '' })
   const [allAccounts, setAllAccounts] = useState([])
   const [editing, setEditing] = useState(null)
   const [error, setError] = useState('')
   const [selectedTx, setSelectedTx] = useState(null)
-  const [importResult, setImportResult] = useState(null)
+  const [serverToday, setServerToday] = useState('')
+
+  useEffect(() => {
+    getServerToday().then(setServerToday)
+  }, [])
   const [filters, setFilters] = useState({
     search: '',
     category: '',
@@ -45,7 +49,7 @@ export default function AccountRegister() {
     type: 'expense',
     category_id: '',
     payee_description: '',
-    date: new Date().toISOString().split('T')[0],
+    date: serverToday,
     to_account_id: '',
     from_account_id: '',
   })
@@ -79,7 +83,7 @@ export default function AccountRegister() {
       type: 'expense',
       category_id: '',
       payee_description: '',
-      date: new Date().toISOString().split('T')[0],
+      date: serverToday,
       to_account_id: '',
       from_account_id: '',
     })
@@ -239,12 +243,14 @@ export default function AccountRegister() {
     )
   }
 
-  // Apply filters
-  const now = new Date()
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0]
-  const thisMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0]
-  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0]
-  const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0]
+  // Apply filters using server date
+  const [y, m] = (serverToday || '2000-01-01').split('-').map(Number)
+  const thisMonthStart = `${y}-${String(m).padStart(2,'0')}-01`
+  const thisMonthEnd = `${y}-${String(m).padStart(2,'0')}-${String(new Date(y, m, 0).getDate()).padStart(2,'0')}`
+  const lastM = m === 1 ? 12 : m - 1
+  const lastY = m === 1 ? y - 1 : y
+  const lastMonthStart = `${lastY}-${String(lastM).padStart(2,'0')}-01`
+  const lastMonthEnd = `${lastY}-${String(lastM).padStart(2,'0')}-${String(new Date(lastY, lastM, 0).getDate()).padStart(2,'0')}`
 
   const filtered = transactions.filter(tx => {
     if (filters.search) {

@@ -25,7 +25,19 @@ async function request(path, options = {}) {
   return res.json();
 }
 
-export const api = {
+let _todayCache = null;
+export async function getServerToday() {
+  if (_todayCache) return _todayCache;
+  try {
+    const res = await request('/today');
+    _todayCache = res.today;
+    return _todayCache;
+  } catch {
+    // fallback to local
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+}
   // Accounts
   getAccounts: () => request('/accounts'),
   createAccount: (data) => request('/accounts', { method: 'POST', body: JSON.stringify(data) }),
@@ -39,7 +51,7 @@ export const api = {
   createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
   deleteCategory: (id) => request(`/categories/${id}`, { method: 'DELETE' }),
   createCategory: (data) => request('/categories', { method: 'POST', body: JSON.stringify(data) }),
-  getSettings: () => request('/settings'),
+  getToday: () => request('/today'),
   setSetting: (key, value) => request('/settings', { method: 'POST', body: JSON.stringify({ key, value }) }),
 
   // Transactions

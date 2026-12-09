@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { api } from '../lib/api'
+import { api, getServerToday } from '../lib/api'
 
 function formatMoney(amount) {
   return new Intl.NumberFormat('en-CA', {
@@ -19,11 +19,18 @@ export default function Reports() {
   const [transactions, setTransactions] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
-  const [dateFrom, setDateFrom] = useState(() => {
-    const d = new Date()
-    return localDateStr(new Date(d.getFullYear(), d.getMonth(), 1))
-  })
-  const [dateTo, setDateTo] = useState(() => localDateStr(new Date()))
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [serverToday, setServerToday] = useState('')
+
+  useEffect(() => {
+    getServerToday().then(today => {
+      setServerToday(today)
+      const [y, m] = today.split('-').map(Number)
+      setDateFrom(`${y}-${String(m).padStart(2,'0')}-01`)
+      setDateTo(today)
+    })
+  }, [])
   const [selectedCategory, setSelectedCategory] = useState(null)
 
   const setRange = (type) => {
