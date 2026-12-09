@@ -294,6 +294,8 @@ app.get('/api/today', (req, res) => {
   const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   res.json({ today });
 });
+
+app.get('/api/accounts', (req, res) => {
   try {
     const accounts = dbApi.all(`
       SELECT a.*,
